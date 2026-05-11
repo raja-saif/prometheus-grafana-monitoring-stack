@@ -1,0 +1,67 @@
+global:
+  resolve_timeout: 5m
+  # The literal __SLACK_WEBHOOK__ token below is replaced at container start
+  # with the value of the SLACK_WEBHOOK environment variable (see docker-compose.yml).
+  slack_api_url: "__SLACK_WEBHOOK__"
+
+templates:
+  - "/etc/alertmanager/templates/*.tmpl"
+
+route:
+  receiver: "default-slack"
+  group_by: ["alertname", "severity", "instance"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 1h
+
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: "critical-slack"
+      continue: true
+
+    - matchers:
+        - severity = "warning"
+      receiver: "warning-slack"
+      continue: true
+
+    - matchers:
+        - severity = "info"
+      receiver: "info-slack"
+      continue: true
+
+inhibit_rules:
+  - source_matchers:
+      - severity = "critical"
+    target_matchers:
+      - severity = "warning"
+    equal: ["alertname", "instance"]
+
+receivers:
+  - name: "default-slack"
+    slack_configs:
+      - channel: "#alerts"
+        send_resolved: true
+        title: '{{ template "slack.title" . }}'
+        text: '{{ template "slack.text" . }}'
+
+  - name: "critical-slack"
+    slack_configs:
+      - channel: "#alerts"
+        send_resolved: true
+        title: '[CRITICAL] {{ template "slack.title" . }}'
+        text: '{{ template "slack.text" . }}'
+
+  - name: "warning-slack"
+    slack_configs:
+      - channel: "#alerts"
+        send_resolved: true
+        title: '[WARNING] {{ template "slack.title" . }}'
+        text: '{{ template "slack.text" . }}'
+
+  - name: "info-slack"
+    slack_configs:
+      - channel: "#alerts"
+        send_resolved: true
+        title: '[INFO] {{ template "slack.title" . }}'
+        text: '{{ template "slack.text" . }}'

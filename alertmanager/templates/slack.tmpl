@@ -1,0 +1,15 @@
+{{ define "slack.title" -}}
+{{ .Status | toUpper }}{{ if eq .Status "firing" }} ({{ .Alerts.Firing | len }}){{ end }} - {{ .CommonLabels.alertname }}
+{{- end }}
+
+{{ define "slack.text" -}}
+{{ range .Alerts }}
+*Alert:* {{ .Labels.alertname }}
+*Severity:* `{{ .Labels.severity }}`
+*Instance:* `{{ .Labels.instance }}`
+*Summary:* {{ .Annotations.summary }}
+*Description:* {{ .Annotations.description }}
+*Started:* {{ .StartsAt.Format "2006-01-02 15:04:05 MST" }}
+{{ if .GeneratorURL }}<{{ .GeneratorURL }}|View in Prometheus>{{ end }}
+{{ end }}
+{{- end }}
