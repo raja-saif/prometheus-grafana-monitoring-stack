@@ -1,0 +1,15 @@
+groups:
+  - name: recording_rules
+    interval: 30s
+    rules:
+      - record: instance:node_cpu_utilization:rate5m
+        expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))
+
+      - record: instance:node_memory_utilization:ratio
+        expr: 1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+
+      - record: job:app_request_rate:rate5m
+        expr: sum(rate(app_requests_total[5m])) by (endpoint)
+
+      - record: job:app_latency_p95:5m
+        expr: histogram_quantile(0.95, sum by (le, endpoint) (rate(app_latency_seconds_bucket[5m])))
