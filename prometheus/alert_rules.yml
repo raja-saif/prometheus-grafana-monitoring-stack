@@ -1,0 +1,101 @@
+groups:
+  # ----------------------------------------------------------------------
+  # Host / system level alerts (Node Exporter)
+  # ----------------------------------------------------------------------
+  - name: host-alerts
+    rules:
+      - alert: HighCPUUsage
+        expr: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) by (instance)) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is above 80% for 2+ minutes (current: {{ printf \"%.2f\" $value }}%)."
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory usage is above 85% for 5+ minutes (current: {{ printf \"%.2f\" $value }}%)."
+
+      - alert: HighDiskUsage
+        expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"})) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High disk usage on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Filesystem {{ $labels.mountpoint }} is over 85% full (current: {{ printf \"%.2f\" $value }}%)."
+
+      - alert: NodeExporterDown
+        expr: up{job="node"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node Exporter is down ({{ $labels.instance }})"
+          description: "Prometheus has not been able to scrape node-exporter for 1+ minutes."
+
+  # ----------------------------------------------------------------------
+  # External / Blackbox probe alerts
+  # ----------------------------------------------------------------------
+  - name: blackbox-alerts
+    rules:
+      - alert: EndpointDown
+        expr: probe_success == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Endpoint {{ $labels.instance }} is DOWN"
+          description: "Blackbox probe to {{ $labels.instance }} is failing for 1+ minutes."
+
+      - alert: SlowEndpoint
+        expr: probe_duration_seconds > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Endpoint {{ $labels.instance }} is slow"
+          description: "Probe took more than 2 seconds for 5+ minutes (current: {{ printf \"%.2f\" $value }}s)."
+
+  # ----------------------------------------------------------------------
+  # Application-level alerts
+  # ----------------------------------------------------------------------
+  - name: app-alerts
+    rules:
+      - alert: AppHighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(app_latency_seconds_bucket[5m]))) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High application p95 latency"
+          description: "p95 latency is > 1s for 2+ minutes (current: {{ printf \"%.2f\" $value }}s)."
+
+      - alert: AppHighErrorRate
+        expr: |
+          (
+            sum(rate(app_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(app_requests_total[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx error rate in python-app"
+          description: "More than 5% of requests are failing with 5xx for 5+ minutes."
+
+      - alert: AppHighTemperature
+        expr: app_temperature_celsius > 75
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Application temperature too high"
+          description: "Reported temperature exceeds 75 C (current: {{ printf \"%.1f\" $value }} C)."
